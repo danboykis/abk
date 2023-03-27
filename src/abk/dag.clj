@@ -34,12 +34,15 @@
 
 (deftype GraphImpl [g]
   Object
-  (toString [_] (let [sb (StringBuilder.)]
-                  (doseq [[k v] g]
-                    (.append sb k)
-                    (.append sb " -> ")
-                    (.append sb (clojure.string/join " " v))
-                    (.append sb \n))))
+  (toString [_]
+    (let [sb (StringBuilder.)]
+      (doseq [[k v] g]
+        (.append sb k)
+        (.append sb " -> (")
+        (.append sb (clojure.string/join " " v))
+        (.append sb ") "))
+      (.toString sb)))
+
   Graph
   (t-sort [_] (reverse (-t-sort g)))
   (add [_ node deps]

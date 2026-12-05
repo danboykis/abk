@@ -1,0 +1,21 @@
+{:paths   ["src" "resources" "dev"]
+ :deps    {}
+
+ :aliases {:test {:extra-paths ["test"]
+                  :extra-deps {io.github.cognitect-labs/test-runner {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
+                  :main-opts ["-m" "cognitect.test-runner"]}
+           :repl {:extra-deps {com.bhauman/rebel-readline {:mvn/version "0.1.11"}}
+                  :exec-fn rebel-readline.tool/repl
+                  :exec-args {}
+                  :main-opts ["-m" "rebel-readline.main"]}
+           :build {:deps {io.github.clojure/tools.build {:git/tag "v0.10.14" :git/sha "1176afd3"}
+                          com.bhauman/rebel-readline {:mvn/version "0.1.11"}}
+                  :exec-fn rebel-readline.tool/repl
+                  :exec-args {}
+                  :main-opts ["-m" "rebel-readline.main"]
+                  :ns-default build}
+           :tag {:extra-deps {tolitius/tag {:mvn/version "0.1.3"}}
+                 :main-opts ["-m" "tag.core" "com.danboykis/abk" "One atom state management for clojure apps"]}
+}}
+
+

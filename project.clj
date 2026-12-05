@@ -3,6 +3,6 @@
   :url "http://github.com/danboykis/abk"
   :license {:name "Unlicense"
             :url "http://unlicense.org/"}
-  :dependencies [[org.clojure/clojure "1.11.1"]]
+  :dependencies [[org.clojure/clojure "1.12.8"]]
   :deploy-repositories [["releases" {:url "https://repo.clojars.org" :sign-releases false}]
                         ["snapshots" :clojars]])

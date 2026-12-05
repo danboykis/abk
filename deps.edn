@@ -1,5 +1,6 @@
-{:paths   ["src" "resources" "dev"]
- :deps    {}
+{:paths      ["src" "resources" "dev"]
+ :mvn/repos {"clojars" {:url "https://repo.clojars.org/"}}
+ :deps       {}
 
  :aliases {:test {:extra-paths ["test"]
                   :extra-deps {io.github.cognitect-labs/test-runner {:git/tag "v0.5.1" :git/sha "dfb30dd"}}
@@ -9,6 +10,7 @@
                   :exec-args {}
                   :main-opts ["-m" "rebel-readline.main"]}
            :build {:deps {io.github.clojure/tools.build {:git/tag "v0.10.14" :git/sha "1176afd3"}
+                          slipset/deps-deploy {:mvn/version "0.2.5"}
                           com.bhauman/rebel-readline {:mvn/version "0.1.11"}}
                   :exec-fn rebel-readline.tool/repl
                   :exec-args {}

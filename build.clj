@@ -1,5 +1,6 @@
 (ns build
-  (:require [clojure.tools.build.api :as b]))
+  (:require [clojure.tools.build.api :as b]
+            [deps-deploy.deps-deploy :as dd]))
 
 (def lib 'com.danboykis/abk)
 (def version "0.1.3-SNAPSHOT")
@@ -29,3 +30,11 @@
               :version   version
               :jar-file  jar-file
               :class-dir class-dir}))
+
+(defn deploy [_]
+  (clean nil)
+  (jar nil)
+  (dd/deploy {:installer :remote
+              :sign-releases? false
+              :artifact  jar-file
+              :pom-file  (b/pom-path {:lib lib :class-dir class-dir})}))

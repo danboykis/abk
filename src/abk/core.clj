@@ -63,7 +63,7 @@
           (warn ex (str "Failed to start: " o))
           (throw ex))))))
 
-(declare stop!)
+(declare stop-all!)
 
 (defn start! [{:keys [state-ref blueprint info warn] :or {info println
                                                           warn println}
@@ -78,7 +78,7 @@
         (start-state! (assoc m :blueprint blueprint :state-ro state-ro) o))
       (catch Exception e
         (warn "aborting start sequence..." e)
-        (stop! m)
+        (stop-all! m blueprint)
         (throw e)))
     state-ro))
 
@@ -96,6 +96,15 @@
             (throw ex)))
         (swap! state-ref dissoc o)))))
 
+(defn ^:private stop-all!
+  "Best-effort stop of every started state in an already-processed blueprint."
+  [{:keys [info warn] :or {info println warn println} :as m} processed-blueprint]
+  (let [m' (assoc m :blueprint processed-blueprint)]
+    (doseq [o (dag/topo-sort processed-blueprint)]
+      (try
+        (stop-state! m' o)
+        (catch Exception ex
+          (warn ex (str "Failed to stop during cleanup: " o " (continuing)")))))))
 
 (defn stop! [{:keys [blueprint info warn] :or {info println
                                                warn println}
@@ -107,24 +116,39 @@
     (doseq [o stop-order]
       (stop-state! (assoc m :blueprint blueprint) o))))
 
-(defn- depends-on? [blueprint state s]
-  (let [deps (get-in blueprint [s ::deps])]
-    (cond
-      (= state s) true
-      (contains? deps state) true
-      :else (boolean (some (partial depends-on? blueprint state) deps)))))
+(defn- reachable-set
+  [neighbors state]
+  (loop [worklist (vec (neighbors state))
+         visited  #{}]
+    (if-let [s (peek worklist)]
+      (if (contains? visited s)
+        (recur (pop worklist) visited)
+        (recur (into (pop worklist) (neighbors s)) (conj visited s)))
+      visited)))
+
+(defn- transitive-deps
+  "Set of all states `state` transitively depends on."
+  [blueprint state]
+  (reachable-set #(get-in blueprint [% ::deps]) state))
+
+(defn- transitive-dependents
+  "Set of all states that transitively depend on `state`."
+  [blueprint state]
+  (let [dependents-of (reduce-kv (fn [acc k v]
+                                   (reduce (fn [a d] (update a d (fnil conj #{}) k))
+                                           acc
+                                           (::deps v)))
+                                 {}
+                                 blueprint)]
+    (reachable-set dependents-of state)))
 
 (defn start-one! [{:keys [blueprint state state-ref info warn] :or {info println warn println} :as m}]
   {:pre [(some? blueprint) (some? state) (some? state-ref)]}
-  (let [state-ro  (ROView. state-ref)
-        blueprint (process-blueprint blueprint #{})
-        all-deps  (fn get-dependents [states]
-                    (if (empty? states)
-                      []
-                      (let [ds (filter some? (mapcat #(get-in blueprint [% ::deps]) states))]
-                        (vec (concat (get-dependents ds) ds)))))]
-
-    (doseq [dep (conj (all-deps [state]) state)]
+  (let [state-ro    (ROView. state-ref)
+        blueprint   (process-blueprint blueprint #{})
+        needed      (conj (transitive-deps blueprint state) state)
+        start-order (filter needed (reverse (dag/topo-sort blueprint)))]
+    (doseq [dep start-order]
       (start-state! (assoc m :blueprint blueprint :state-ro state-ro) dep))
     state-ro))
 
@@ -133,12 +157,10 @@
                        :as   m}
                       & exclusions]
   {:pre [(some? blueprint) (some? state) (some? state-ref)]}
-  (let [blueprint (process-blueprint blueprint exclusions)
-        state-ro (ROView. state-ref)
-        potential-stop-states (into []
-                                    (take-while (complement #{state}))
-                                    (dag/topo-sort blueprint))
-        stop-states (filterv (partial depends-on? blueprint state) (conj potential-stop-states state))]
-    (doseq [state stop-states] (stop-state! {:state-ref state-ref :blueprint blueprint} state))
-    (doseq [state (reverse stop-states)] (start-state! (assoc m :blueprint blueprint :state-ro state-ro) state))))
+  (let [blueprint   (process-blueprint blueprint exclusions)
+        state-ro    (ROView. state-ref)
+        stop-states (filterv (conj (transitive-dependents blueprint state) state)
+                             (dag/topo-sort blueprint))]
+    (doseq [s stop-states] (stop-state! {:state-ref state-ref :blueprint blueprint} s))
+    (doseq [s (reverse stop-states)] (start-state! (assoc m :blueprint blueprint :state-ro state-ro) s))))
 
